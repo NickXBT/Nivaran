@@ -369,6 +369,24 @@ export interface NotificationOutboxItem {
   created_at: string;
 }
 
+export interface AdminLiveEvent {
+  id: string;
+  type: string;
+  timestamp: string;
+  data: Record<string, unknown>;
+}
+
+export type LiveStreamStatus = "connecting" | "live" | "reconnecting";
+
+export interface SlaSweepResponse {
+  checked_count: number;
+  escalated_count: number;
+  breached_count: number;
+  at_risk_count: number;
+  escalated_ids: string[];
+  swept_at: string;
+}
+
 let refreshTokenFn: (() => Promise<string | null>) | null = null;
 
 export function registerTokenRefresher(fn: (() => Promise<string | null>) | null) {
@@ -577,4 +595,99 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  runSlaSweep: (token: string) =>
+    request<SlaSweepResponse>("/api/admin/sla-sweep", token, {
+      method: "POST",
+    }),
 };
+
+export function subscribeAdminEvents(
+  getToken: () => string | null,
+  handlers: {
+    onEvent: (event: AdminLiveEvent) => void;
+    onStatusChange?: (status: LiveStreamStatus) => void;
+  }
+): () => void {
+  const controller = new AbortController();
+  let retryDelayMs = 1500;
+
+  const sleep = (ms: number) =>
+    new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, ms);
+      controller.signal.addEventListener("abort", () => {
+        clearTimeout(timer);
+        resolve();
+      }, { once: true });
+    });
+
+  const consumeStream = async () => {
+    while (!controller.signal.aborted) {
+      const activeToken = getToken();
+      if (!activeToken) {
+        await sleep(1000);
+        continue;
+      }
+
+      handlers.onStatusChange?.(retryDelayMs > 1500 ? "reconnecting" : "connecting");
+      try {
+        const res = await fetchWithAuthRetry("/api/admin/events", activeToken, {
+          method: "GET",
+          headers: { Accept: "text/event-stream" },
+          signal: controller.signal,
+        });
+        if (!res.ok || !res.body) {
+          throw new Error(`SSE HTTP ${res.status}`);
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (!controller.signal.aborted) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+
+          let boundary = buffer.indexOf("\n\n");
+          while (boundary !== -1) {
+            const rawBlock = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+            boundary = buffer.indexOf("\n\n");
+
+            if (!rawBlock.trim()) continue;
+            const dataLines: string[] = [];
+            for (const line of rawBlock.split("\n")) {
+              if (line.startsWith(":") || !line.startsWith("data:")) continue;
+              dataLines.push(line.slice(5).trimStart());
+            }
+            if (!dataLines.length) continue;
+
+            try {
+              const parsed = JSON.parse(dataLines.join("\n")) as AdminLiveEvent;
+              if (parsed.type === "connected") {
+                retryDelayMs = 1500;
+                handlers.onStatusChange?.("live");
+              } else {
+                handlers.onStatusChange?.("live");
+                handlers.onEvent(parsed);
+              }
+            } catch {
+              // Ignore malformed partial frames cleanly
+            }
+          }
+        }
+      } catch {
+        if (controller.signal.aborted) break;
+      }
+
+      if (controller.signal.aborted) break;
+      handlers.onStatusChange?.("reconnecting");
+      await sleep(retryDelayMs);
+      retryDelayMs = Math.min(15000, retryDelayMs * 2);
+    }
+  };
+
+  void consumeStream();
+  return () => controller.abort();
+}

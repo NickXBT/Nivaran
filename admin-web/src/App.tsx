@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Layout, type AdminTab } from "./components/Layout";
-import { api, type Category, type Department, type Grievance } from "./lib/api";
+import {
+  api,
+  subscribeAdminEvents,
+  type Category,
+  type Department,
+  type Grievance,
+  type LiveStreamStatus,
+} from "./lib/api";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { exportQueueBriefCsv, needsOfficerDecision } from "./lib/plainEnglish";
 import { AuditLogsPage } from "./pages/AuditLogsPage";
@@ -28,6 +35,8 @@ function DashboardShell() {
   const [refreshing, setRefreshing] = useState(false);
   const [runningDemo, setRunningDemo] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
+  const [liveStatus, setLiveStatus] = useState<LiveStreamStatus>("connecting");
+  const [liveVersion, setLiveVersion] = useState(0);
 
   const catMap = useMemo(
     () => new Map(categories.map((c) => [c.category_id, c])),
@@ -38,9 +47,9 @@ function DashboardShell() {
     [departments]
   );
 
-  const loadCore = useCallback(async () => {
+  const loadCore = useCallback(async (silent = false) => {
     if (!token) return;
-    setRefreshing(true);
+    if (!silent) setRefreshing(true);
     try {
       const [qData, catData, deptData] = await Promise.all([
         api.getQueue(token),
@@ -53,15 +62,44 @@ function DashboardShell() {
     } catch (err) {
       setBanner(err instanceof Error ? err.message : "Failed to fetch queue");
     } finally {
-      setRefreshing(false);
+      if (!silent) setRefreshing(false);
     }
   }, [token, categories, departments]);
 
+  const tokenRef = useRef<string | null>(token);
+  tokenRef.current = token;
+  const loadCoreRef = useRef(loadCore);
+  loadCoreRef.current = loadCore;
+
   useEffect(() => {
     if (token) {
-      void loadCore();
+      void loadCore(false);
     }
   }, [token, loadCore]);
+
+  useEffect(() => {
+    if (!token) return;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    const unsubscribe = subscribeAdminEvents(() => tokenRef.current, {
+      onStatusChange: (status) => setLiveStatus(status),
+      onEvent: (event) => {
+        const msg =
+          typeof event.data?.message === "string" && event.data.message.trim()
+            ? event.data.message
+            : `Live update: ${event.type}`;
+        setBanner(msg);
+        if (debounceTimer) clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+          void loadCoreRef.current(true);
+          setLiveVersion((v) => v + 1);
+        }, 350);
+      },
+    });
+    return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      unsubscribe();
+    };
+  }, [Boolean(token)]);
 
   const handleSelectTab = (tab: AdminTab) => {
     setActiveTicketId(null);
@@ -150,7 +188,8 @@ function DashboardShell() {
       stats={stats}
       refreshing={refreshing}
       runningDemo={runningDemo}
-      onRefresh={() => void loadCore()}
+      liveStatus={liveStatus}
+      onRefresh={() => void loadCore(false)}
       onRunDemo={() => void handleRunDemo()}
       onExportCsv={() => exportQueueBriefCsv(queue, catMap, deptMap)}
     >
@@ -242,6 +281,8 @@ function DashboardShell() {
               token={token}
               categories={categories}
               departments={departments}
+              liveVersion={liveVersion}
+              onRefreshParent={() => void loadCore(true)}
               onSelectTicket={(g) => setActiveTicketId(g.grievance_id)}
             />
           )}

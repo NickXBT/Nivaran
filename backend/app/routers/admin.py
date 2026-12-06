@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+import json
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import StreamingResponse
 
 from app.agents.graph import run_grievance_pipeline
 from app.config import Settings, get_settings
@@ -19,12 +23,14 @@ from app.security import AuthenticatedUser, generate_anon_alias, mask_contact, r
 from app.services.audit_service import record_audit_event, verify_audit_chain
 from app.services.command_assistant import answer_command_query
 from app.services.embedding_service import EmbeddingService
+from app.services.event_bus import get_event_bus
 from app.services.gemini_service import GeminiService
 from app.services.geo_service import NANDED_TALUKA_CENTROIDS
 from app.services.notification_service import (
     build_autonomous_call_script,
     build_safe_notification_body,
 )
+from app.services.sla_service import sweep_open_grievances
 from app.services.webhook_service import dispatch_department_work_order
 
 router = APIRouter(prefix="/api", tags=["admin"])
@@ -249,6 +255,14 @@ def update_duplicate_cluster(
                 "individual ticket ID preserved."
             ),
         )
+    get_event_bus().publish(
+        "duplicate_group_updated",
+        {
+            "group_id": str(group_id),
+            "status": body.status,
+            "message": f"Duplicate cluster {str(group_id)[:8]} marked {body.status}.",
+        },
+    )
     return updated
 
 
@@ -267,6 +281,60 @@ def get_sla_alerts(
         "alerts": alerts,
         "historical_category_stats": stats,
     }
+
+
+@router.post("/admin/sla-sweep")
+def run_sla_sweep_now(
+    _officer: AuthenticatedUser = Depends(require_officer),
+    repo: DatabaseRepository = Depends(get_repo),
+) -> dict:
+    """Scan open grievances immediately for approaching or breached SLA deadlines."""
+    return sweep_open_grievances(repo)
+
+
+@router.get("/admin/events")
+async def stream_admin_events(
+    request: Request,
+    _officer: AuthenticatedUser = Depends(require_officer),
+) -> StreamingResponse:
+    """Stream real-time Command Centre grievance & SLA events over Server-Sent Events (SSE)."""
+    bus = get_event_bus()
+    sub_id, queue = bus.subscribe()
+
+    async def event_stream():
+        idle_ticks = 0
+        try:
+            hello = {
+                "id": "connected",
+                "type": "connected",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "data": {"subscribers": bus.subscriber_count},
+            }
+            yield f"event: connected\ndata: {json.dumps(hello)}\n\n"
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    ev = await asyncio.wait_for(queue.get(), timeout=1.0)
+                    idle_ticks = 0
+                    yield f"id: {ev['id']}\nevent: {ev['type']}\ndata: {json.dumps(ev)}\n\n"
+                except asyncio.TimeoutError:
+                    idle_ticks += 1
+                    if idle_ticks >= 20:
+                        idle_ticks = 0
+                        yield ": keepalive\n\n"
+        finally:
+            bus.unsubscribe(sub_id)
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.get("/admin/hotspots")
@@ -363,6 +431,15 @@ def create_manual_work_order(
         action="MANUAL_WORK_ORDER_DISPATCHED",
         policy_rule_applied="OFFICER_ACTION",
         decision_summary=f"Dispatched work-order to {dept['mock_webhook_id']}: {body.notes}",
+    )
+    get_event_bus().publish(
+        "work_order_created",
+        {
+            "grievance_id": g["grievance_id"],
+            "department_id": dept_id,
+            "mock_webhook_id": dept["mock_webhook_id"],
+            "message": f"Work-order dispatched for {g['grievance_id']} ({dept['department_name']}).",
+        },
     )
     return wo
 
@@ -520,4 +597,12 @@ def run_mandatory_demo_scenarios(
     fourth = _run_one(prepared[3])
     results = first_three + [fourth]
 
+    get_event_bus().publish(
+        "demo_scenarios_created",
+        {
+            "created_count": len(results),
+            "grievance_ids": [r["grievance"]["grievance_id"] for r in results],
+            "message": f"Added {len(results)} demonstration grievances to the live queue.",
+        },
+    )
     return {"created_count": len(results), "scenarios": results}

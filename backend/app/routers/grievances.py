@@ -30,6 +30,7 @@ from app.security import (
 )
 from app.services.audit_service import record_audit_event
 from app.services.embedding_service import EmbeddingService
+from app.services.event_bus import get_event_bus
 from app.services.gemini_service import GeminiService
 from app.services.geo_service import resolve_location_with_privacy
 from app.services.notification_service import (
@@ -206,7 +207,13 @@ def submit_confirmed_grievance(
             "confidence_score": body.confidence_score,
         },
     )
-    return final_state["persisted_grievance"]
+    persisted = final_state["persisted_grievance"]
+    get_event_bus().publish_grievance_event(
+        "grievance_created",
+        persisted,
+        f"New citizen grievance {persisted['grievance_id']} ({persisted['broad_location_taluka']}) logged.",
+    )
+    return persisted
 
 
 @router.get("/my", response_model=list[GrievanceOut])
@@ -270,6 +277,12 @@ def assign_grievance(
         policy_rule_applied="HUMAN_SUPERVISION",
         decision_summary=f"Assigned to {dept['department_name']} / {body.assigned_officer}. {body.reason}",
     )
+    if updated:
+        get_event_bus().publish_grievance_event(
+            "grievance_updated",
+            updated,
+            f"{grievance_id} assigned to {dept['department_name']} ({body.assigned_officer}).",
+        )
     return updated  # type: ignore[return-value]
 
 
@@ -335,6 +348,12 @@ def update_grievance_status(
         policy_rule_applied="OFFICER_WORKFLOW",
         decision_summary=body.resolution_text or f"Status updated to {body.status}.",
     )
+    if updated:
+        get_event_bus().publish_grievance_event(
+            "grievance_updated",
+            updated,
+            f"{grievance_id} status updated to {body.status}.",
+        )
     return updated  # type: ignore[return-value]
 
 
@@ -370,6 +389,12 @@ def confirm_or_dispute_resolution(
             policy_rule_applied="CUSTOMER_CONFIRMATION_GATE",
             decision_summary="Citizen confirmed issue is resolved.",
         )
+        if updated:
+            get_event_bus().publish_grievance_event(
+                "grievance_updated",
+                updated,
+                f"Citizen confirmed closure for {grievance_id}.",
+            )
         return updated  # type: ignore[return-value]
 
     # Dispute action automatically reopens the ticket for mandatory human review
@@ -407,6 +432,12 @@ def confirm_or_dispute_resolution(
         policy_rule_applied="DISPUTE_AUTO_REOPEN",
         decision_summary=f"Ticket reopened automatically after citizen dispute #{new_count}: {dispute_reason}",
     )
+    if updated:
+        get_event_bus().publish_grievance_event(
+            "grievance_disputed",
+            updated,
+            f"Citizen disputed {grievance_id} (#{new_count}) — reopened & escalated.",
+        )
     return updated  # type: ignore[return-value]
 
 
@@ -465,7 +496,7 @@ def handle_twilio_voice_gather(
     digit = Digits.strip()
     if digit == "1":
         if existing["status"] in {"Resolved", "Auto-Resolved"}:
-            repo.update_grievance(
+            updated = repo.update_grievance(
                 grievance_id,
                 {"status": "Closed", "resolved_at": datetime.now(timezone.utc)},
             )
@@ -478,6 +509,12 @@ def handle_twilio_voice_gather(
                 policy_rule_applied="CUSTOMER_CONFIRMATION_GATE",
                 decision_summary="Citizen confirmed resolution via autonomous Twilio voice call (pressed 1).",
             )
+            if updated:
+                get_event_bus().publish_grievance_event(
+                    "grievance_updated",
+                    updated,
+                    f"Citizen confirmed closure for {grievance_id} via Voice IVR.",
+                )
             msg = "Thank you. Your grievance has been confirmed closed. Goodbye."
         else:
             msg = "Thank you for confirming. Your ticket remains active with the department team. Goodbye."
@@ -488,7 +525,7 @@ def handle_twilio_voice_gather(
 
     if digit == "2":
         new_count = int(existing.get("dispute_count", 0)) + 1
-        repo.update_grievance(
+        updated = repo.update_grievance(
             grievance_id,
             {
                 "status": "Disputed",
@@ -508,6 +545,12 @@ def handle_twilio_voice_gather(
             policy_rule_applied="DISPUTE_AUTO_REOPEN",
             decision_summary="Citizen pressed 2 on automated voice call; ticket reopened and escalated.",
         )
+        if updated:
+            get_event_bus().publish_grievance_event(
+                "grievance_disputed",
+                updated,
+                f"Citizen disputed {grievance_id} via Voice IVR (pressed 2) — reopened & escalated.",
+            )
         return Response(
             content=(
                 "<Response><Say language=\"en-IN\">We have reopened and escalated your grievance "

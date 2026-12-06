@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 import uuid
@@ -18,13 +19,43 @@ from app.routers.media import router as media_router
 from app.routers.reference import router as reference_router
 from app.schemas import DemoTokenRequest, DemoTokenResponse
 from app.security import create_access_token
+from app.services.sla_service import sweep_open_grievances
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    get_repo()
-    yield
-    get_repo().close()
+    repo = get_repo()
+    cfg = get_settings()
+    stop_event = asyncio.Event()
+    sweeper_task: asyncio.Task[None] | None = None
+
+    async def _sla_sweep_loop() -> None:
+        interval = max(5, int(cfg.sla_sweep_interval_seconds))
+        wait_seconds = min(10, interval)
+        while not stop_event.is_set():
+            try:
+                await asyncio.wait_for(stop_event.wait(), timeout=wait_seconds)
+            except asyncio.TimeoutError:
+                wait_seconds = interval
+                try:
+                    await asyncio.to_thread(sweep_open_grievances, repo)
+                except Exception:
+                    # Keep periodic watchdog alive even if a transient DB poll fails.
+                    pass
+
+    if int(cfg.sla_sweep_interval_seconds) > 0:
+        sweeper_task = asyncio.create_task(_sla_sweep_loop())
+    try:
+        yield
+    finally:
+        stop_event.set()
+        if sweeper_task is not None:
+            sweeper_task.cancel()
+            try:
+                await sweeper_task
+            except asyncio.CancelledError:
+                pass
+        repo.close()
 
 
 def create_app() -> FastAPI:

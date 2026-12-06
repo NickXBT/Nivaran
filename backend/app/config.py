@@ -59,6 +59,7 @@ class Settings(BaseSettings):
     auto_resolve_confidence_threshold: float = 0.85
     duplicate_similarity_threshold: float = 0.82
     duplicate_time_window_days: int = 14
+    sla_sweep_interval_seconds: int = 300
 
     @property
     def data_dir(self) -> Path:

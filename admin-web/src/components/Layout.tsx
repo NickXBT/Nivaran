@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import type { LiveStreamStatus } from "../lib/api";
 
 export type AdminTab =
   | "overview"
@@ -45,6 +46,7 @@ interface LayoutProps {
   };
   refreshing: boolean;
   runningDemo: boolean;
+  liveStatus?: LiveStreamStatus;
   onRefresh: () => void;
   onRunDemo: () => void;
   onExportCsv: () => void;
@@ -70,6 +72,7 @@ export function Layout({
   stats,
   refreshing,
   runningDemo,
+  liveStatus = "connecting",
   onRefresh,
   onRunDemo,
   onExportCsv,
@@ -346,6 +349,27 @@ export function Layout({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <div
+              title="Real-time Server-Sent Events stream from backend"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${
+                liveStatus === "live"
+                  ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+                  : "bg-amber-50 border-amber-300 text-amber-900"
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  liveStatus === "live" ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
+                }`}
+              />
+              <span>
+                {liveStatus === "live"
+                  ? "Live Sync"
+                  : liveStatus === "reconnecting"
+                    ? "Reconnecting..."
+                    : "Connecting..."}
+              </span>
+            </div>
             <button
               type="button"
               onClick={onExportCsv}

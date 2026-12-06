@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   api,
   type Category,
@@ -13,6 +13,8 @@ interface SlaAlertsPageProps {
   token: string;
   categories: Category[];
   departments: Department[];
+  liveVersion?: number;
+  onRefreshParent?: () => void;
   onSelectTicket: (ticket: Grievance) => void;
 }
 
@@ -20,6 +22,8 @@ export function SlaAlertsPage({
   token,
   categories,
   departments,
+  liveVersion = 0,
+  onRefreshParent,
   onSelectTicket,
 }: SlaAlertsPageProps) {
   const [alerts, setAlerts] = useState<Grievance[]>([]);
@@ -38,6 +42,8 @@ export function SlaAlertsPage({
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [notifications, setNotifications] = useState<NotificationOutboxItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [sweeping, setSweeping] = useState(false);
+  const [sweepMsg, setSweepMsg] = useState<string | null>(null);
 
   const catMap = useMemo(
     () => new Map(categories.map((c) => [c.category_id, c])),
@@ -48,30 +54,49 @@ export function SlaAlertsPage({
     [departments]
   );
 
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      setLoading(true);
-      try {
-        const [slaData, woData, notifData] = await Promise.all([
-          api.getSlaAlerts(token),
-          api.getWorkOrders(token),
-          api.getNotifications(token),
-        ]);
-        if (!active) return;
-        setAlerts(slaData.alerts);
-        setStats(slaData.historical_category_stats);
-        setWorkOrders(woData);
-        setNotifications(notifData);
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-    void load();
-    return () => {
-      active = false;
-    };
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const [slaData, woData, notifData] = await Promise.all([
+        api.getSlaAlerts(token),
+        api.getWorkOrders(token),
+        api.getNotifications(token),
+      ]);
+      setAlerts(slaData.alerts);
+      setStats(slaData.historical_category_stats);
+      setWorkOrders(woData);
+      setNotifications(notifData);
+    } finally {
+      if (!silent) setLoading(false);
+    }
   }, [token]);
+
+  useEffect(() => {
+    void loadData(false);
+  }, [loadData]);
+
+  useEffect(() => {
+    if (liveVersion > 0) {
+      void loadData(true);
+    }
+  }, [liveVersion, loadData]);
+
+  const handleRunSweep = async () => {
+    setSweeping(true);
+    setSweepMsg(null);
+    try {
+      const res = await api.runSlaSweep(token);
+      setSweepMsg(
+        `Scanned ${res.checked_count} open tickets · ${res.escalated_count} newly escalated (${res.breached_count} breached, ${res.at_risk_count} at-risk).`
+      );
+      await loadData(true);
+      onRefreshParent?.();
+    } catch (err) {
+      setSweepMsg(err instanceof Error ? err.message : "SLA sweep failed");
+    } finally {
+      setSweeping(false);
+    }
+  };
 
   if (loading) {
     return <div className="text-xs text-slate-700">Loading Proactive SLA Watchdog &amp; Dispatches...</div>;
@@ -83,15 +108,30 @@ export function SlaAlertsPage({
 
   return (
     <div className="space-y-6 text-xs">
-      <div className="p-4 bg-white border border-blue-200 rounded-2xl space-y-1 text-slate-700">
-        <div className="font-bold text-sm text-slate-900">
-          Proactive Delay Watchdog, Department Work-Orders &amp; Citizen Updates
+      <div className="p-4 bg-white border border-blue-200 rounded-2xl space-y-2 text-slate-700">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="font-bold text-sm text-slate-900">
+            Proactive Delay Watchdog, Department Work-Orders &amp; Citizen Updates
+          </div>
+          <button
+            type="button"
+            disabled={sweeping}
+            onClick={() => void handleRunSweep()}
+            className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 disabled:opacity-50"
+          >
+            {sweeping ? "Running SLA Sweep..." : "Run SLA Sweep Now"}
+          </button>
         </div>
         <p className="leading-relaxed">
-          Instead of waiting until a deadline breaks, Nivaran studies how often each category delayed in
-          the 800 seeded historical cases and raises early alerts here while automatically dispatching mock
-          department work-orders and privacy-safe citizen notifications.
+          Instead of waiting until a deadline breaks, Nivaran runs a periodic watchdog sweeper and
+          historical breach analyzer over the 800 seeded cases to escalate aging tickets early while
+          dispatching department work-orders and privacy-safe citizen notifications.
         </p>
+        {sweepMsg && (
+          <div className="px-3 py-2 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 font-medium">
+            {sweepMsg}
+          </div>
+        )}
       </div>
 
       {/* Active Alerts */}
