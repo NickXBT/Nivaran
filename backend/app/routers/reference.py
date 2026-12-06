@@ -29,7 +29,8 @@ def list_historical_grievances(
     taluka: str | None = Query(default=None),
     status: str | None = Query(default=None),
     q: str | None = Query(default=None),
-    limit: int = Query(default=50, ge=1, le=200),
+    limit: int = Query(default=50, ge=1, le=800),
+    offset: int = Query(default=0, ge=0),
     _officer: AuthenticatedUser = Depends(require_officer),
     repo: DatabaseRepository = Depends(get_repo),
 ) -> list[dict]:
@@ -40,4 +41,5 @@ def list_historical_grievances(
         status=status,
         q=q,
         limit=limit,
+        offset=offset,
     )

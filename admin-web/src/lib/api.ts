@@ -369,11 +369,18 @@ export interface NotificationOutboxItem {
   created_at: string;
 }
 
-async function request<T>(
+let refreshTokenFn: (() => Promise<string | null>) | null = null;
+
+export function registerTokenRefresher(fn: (() => Promise<string | null>) | null) {
+  refreshTokenFn = fn;
+}
+
+async function fetchWithAuthRetry(
   path: string,
   token: string | null,
-  init: RequestInit = {}
-): Promise<T> {
+  init: RequestInit = {},
+  allowRefresh = true
+): Promise<Response> {
   const headers: Record<string, string> = {
     ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
     ...(init.headers as Record<string, string> | undefined),
@@ -382,6 +389,27 @@ async function request<T>(
     headers.Authorization = `Bearer ${token}`;
   }
   const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+  if (
+    res.status === 401 &&
+    allowRefresh &&
+    token &&
+    refreshTokenFn &&
+    !path.startsWith("/api/auth/")
+  ) {
+    const freshToken = await refreshTokenFn();
+    if (freshToken) {
+      return fetchWithAuthRetry(path, freshToken, init, false);
+    }
+  }
+  return res;
+}
+
+async function request<T>(
+  path: string,
+  token: string | null,
+  init: RequestInit = {}
+): Promise<T> {
+  const res = await fetchWithAuthRetry(path, token, init);
   if (!res.ok) {
     const msg = await res.text();
     throw new Error(msg || `HTTP ${res.status}`);
@@ -527,12 +555,8 @@ export const api = {
     token: string,
     payload: { text: string; language?: "en" | "mr" | "hi" }
   ): Promise<Blob> => {
-    const res = await fetch(`${API_BASE_URL}/api/tts`, {
+    const res = await fetchWithAuthRetry("/api/tts", token, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
       body: JSON.stringify({ text: payload.text, language: payload.language || "en" }),
     });
     if (!res.ok) {

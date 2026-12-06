@@ -184,6 +184,7 @@ class DatabaseRepository:
         status: str | None = None,
         q: str | None = None,
         limit: int = 50,
+        offset: int = 0,
     ) -> list[dict[str, Any]]:
         if self._pool is not None:
             clauses: list[str] = []
@@ -201,13 +202,13 @@ class DatabaseRepository:
                 clauses.append("complaint_text ILIKE %s")
                 params.append(f"%{q}%")
             where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-            params.append(limit)
+            params.extend([limit, offset])
             sql = (
                 "SELECT grievance_id, complaint_text, category_id, category, subcategory, "
                 "department_id, broad_location_taluka, broad_location_locality, "
                 "submission_date, resolution_date, status, resolution_text, citizen_feedback, "
                 "priority, sla_days, sensitive, identity_hiding, resolution_actor, ai_auto_closed "
-                f"FROM historical_grievances {where} ORDER BY grievance_id LIMIT %s"
+                f"FROM historical_grievances {where} ORDER BY grievance_id LIMIT %s OFFSET %s"
             )
             with self._pool.connection() as conn:
                 return conn.execute(sql, params).fetchall()
@@ -224,7 +225,7 @@ class DatabaseRepository:
             results = [r for r in results if ql in r["complaint_text"].lower()]
         return [
             {k: v for k, v in r.items() if k != "embedding"}
-            for r in results[:limit]
+            for r in results[offset : offset + limit]
         ]
 
     def match_historical_grievances(

@@ -8,6 +8,9 @@ interface HistoryDatasetPageProps {
   departments: Department[];
 }
 
+const PAGE_SIZE = 100;
+const FULL_ARCHIVE_LIMIT = 800;
+
 export function HistoryDatasetPage({
   token,
   categories,
@@ -16,9 +19,12 @@ export function HistoryDatasetPage({
   const [subTab, setSubTab] = useState<"history" | "policies">("history");
   const [history, setHistory] = useState<HistoricalGrievance[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [catFilter, setCatFilter] = useState("");
   const [talukaFilter, setTalukaFilter] = useState("");
   const [queryText, setQueryText] = useState("");
+  const [page, setPage] = useState(0);
+  const [showAll, setShowAll] = useState(false);
 
   const deptMap = useMemo(
     () => new Map(departments.map((d) => [d.department_id, d])),
@@ -27,16 +33,25 @@ export function HistoryDatasetPage({
 
   const loadHistory = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const params: Record<string, string> = { limit: "100" };
+      const limit = showAll ? FULL_ARCHIVE_LIMIT : PAGE_SIZE;
+      const offset = showAll ? 0 : page * PAGE_SIZE;
+      const params: Record<string, string> = {
+        limit: String(limit),
+        offset: String(offset),
+      };
       if (catFilter) params.category_id = catFilter;
       if (talukaFilter) params.taluka = talukaFilter;
       if (queryText.trim()) params.q = queryText.trim();
       setHistory(await api.getHistory(token, params));
+    } catch (err) {
+      setHistory([]);
+      setError(err instanceof Error ? err.message : "Failed to load historical records");
     } finally {
       setLoading(false);
     }
-  }, [token, catFilter, talukaFilter, queryText]);
+  }, [token, catFilter, talukaFilter, queryText, page, showAll]);
 
   useEffect(() => {
     void loadHistory();
@@ -105,7 +120,10 @@ export function HistoryDatasetPage({
               <input
                 type="text"
                 value={queryText}
-                onChange={(e) => setQueryText(e.target.value)}
+                onChange={(e) => {
+                  setQueryText(e.target.value);
+                  setPage(0);
+                }}
                 placeholder="Search past complaint text..."
                 className="border border-blue-200 rounded-xl pl-8 pr-2.5 py-1.5 w-60 bg-white"
               />
@@ -113,7 +131,10 @@ export function HistoryDatasetPage({
 
             <select
               value={catFilter}
-              onChange={(e) => setCatFilter(e.target.value)}
+              onChange={(e) => {
+                setCatFilter(e.target.value);
+                setPage(0);
+              }}
               className="border border-blue-200 rounded-xl px-2.5 py-1.5 bg-white"
             >
               <option value="">All 30 Issue Categories</option>
@@ -126,7 +147,10 @@ export function HistoryDatasetPage({
 
             <select
               value={talukaFilter}
-              onChange={(e) => setTalukaFilter(e.target.value)}
+              onChange={(e) => {
+                setTalukaFilter(e.target.value);
+                setPage(0);
+              }}
               className="border border-blue-200 rounded-xl px-2.5 py-1.5 bg-white"
             >
               <option value="">All 16 Nanded Talukas</option>
@@ -137,13 +161,67 @@ export function HistoryDatasetPage({
               ))}
             </select>
 
-            <span className="ml-auto text-slate-700">
-              Showing up to 100 matching records ({history.length} loaded)
-            </span>
+            <div className="ml-auto flex flex-wrap items-center gap-2 text-slate-700 text-xs">
+              <span>
+                {history.length === 0
+                  ? "0 records loaded"
+                  : `Showing ${(showAll ? 0 : page * PAGE_SIZE) + 1}–${
+                      (showAll ? 0 : page * PAGE_SIZE) + history.length
+                    } (${history.length} loaded)`}
+              </span>
+              {!showAll && (
+                <>
+                  <button
+                    type="button"
+                    disabled={page === 0 || loading}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    className="px-2.5 py-1 rounded-lg border border-blue-200 bg-white hover:bg-slate-50 disabled:opacity-40"
+                  >
+                    Prev
+                  </button>
+                  <button
+                    type="button"
+                    disabled={history.length < PAGE_SIZE || loading}
+                    onClick={() => setPage((p) => p + 1)}
+                    className="px-2.5 py-1 rounded-lg border border-blue-200 bg-white hover:bg-slate-50 disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  setShowAll((prev) => !prev);
+                  setPage(0);
+                }}
+                className="px-2.5 py-1 rounded-lg border border-blue-300 bg-blue-50 text-blue-800 font-medium hover:bg-blue-100 disabled:opacity-40"
+              >
+                {showAll ? "Paginate (100/page)" : "Load All 800"}
+              </button>
+            </div>
           </div>
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center justify-between gap-3 text-xs text-red-800">
+              <span>Failed to load historical records: {error}</span>
+              <button
+                type="button"
+                onClick={() => void loadHistory()}
+                className="px-3 py-1.5 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700"
+              >
+                Retry
+              </button>
+            </div>
+          )}
 
           {loading ? (
             <div className="p-6 text-slate-700">Querying 800-case archive in Supabase...</div>
+          ) : error ? null : history.length === 0 ? (
+            <div className="bg-white border border-blue-200 rounded-xl p-6 text-slate-600 text-xs">
+              No historical records matched the active filters.
+            </div>
           ) : (
             <div className="bg-white border border-blue-200 rounded-xl overflow-x-auto">
               <table className="w-full text-left border-collapse">

@@ -256,3 +256,23 @@ def test_full_dossier_custom_outreach_and_command_assistant(
     )
     assert assist.status_code == 200
     assert "answer" in assist.json() and len(assist.json()["answer"]) > 10
+
+
+def test_historical_grievances_pagination_and_full_800_fetch(
+    client: TestClient,
+    officer_headers: dict[str, str],
+) -> None:
+    page_1 = client.get("/api/grievances/history?limit=100&offset=0", headers=officer_headers)
+    page_2 = client.get("/api/grievances/history?limit=100&offset=100", headers=officer_headers)
+    all_rows = client.get("/api/grievances/history?limit=800&offset=0", headers=officer_headers)
+
+    assert page_1.status_code == 200
+    assert page_2.status_code == 200
+    assert all_rows.status_code == 200
+
+    p1_ids = {r["grievance_id"] for r in page_1.json()}
+    p2_ids = {r["grievance_id"] for r in page_2.json()}
+    assert len(p1_ids) == 100
+    assert len(p2_ids) == 100
+    assert p1_ids.isdisjoint(p2_ids)
+    assert len(all_rows.json()) == 800
