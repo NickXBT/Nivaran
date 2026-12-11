@@ -10,6 +10,7 @@ import {
 import { api, registerTokenRefresher } from "./api";
 
 const TOKEN_STORAGE_KEY = "nivaran_officer_token";
+const SIGNED_OUT_KEY = "nivaran_officer_signed_out";
 
 function isTokenExpired(token: string | null): boolean {
   if (!token) return true;
@@ -32,12 +33,17 @@ interface AuthState {
   loading: boolean;
   error: string | null;
   reauth: (name?: string) => Promise<void>;
+  signedOut: boolean;
+  signOut: () => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const signedOutRef = useRef(localStorage.getItem(SIGNED_OUT_KEY) === "1");
+  const [signedOut, setSignedOut] = useState(signedOutRef.current);
   const [token, setToken] = useState<string | null>(() => {
+    if (signedOutRef.current) return null;
     const stored = localStorage.getItem(TOKEN_STORAGE_KEY);
     if (stored && !isTokenExpired(stored)) {
       return stored;
@@ -48,11 +54,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return null;
   });
   const [officerName, setOfficerName] = useState<string>("District Duty Officer");
-  const [loading, setLoading] = useState<boolean>(!token);
+  const [loading, setLoading] = useState<boolean>(!token && !signedOut);
   const [error, setError] = useState<string | null>(null);
   const refreshInFlightRef = useRef<Promise<string | null> | null>(null);
 
   const refreshToken = useCallback(async (name = "District Duty Officer"): Promise<string | null> => {
+    if (signedOutRef.current) return null;
     if (refreshInFlightRef.current) {
       return refreshInFlightRef.current;
     }
@@ -62,11 +69,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
       try {
         const res = await api.getOfficerToken(name);
+        if (signedOutRef.current) return null;
         localStorage.setItem(TOKEN_STORAGE_KEY, res.access_token);
         setToken(res.access_token);
         setOfficerName(res.display_name);
         return res.access_token;
       } catch (err) {
+        if (signedOutRef.current) return null;
         setToken(null);
         setError(err instanceof Error ? err.message : "Failed to connect to backend");
         return null;
@@ -81,10 +90,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const reauth = useCallback(
     async (name = "District Duty Officer") => {
+      signedOutRef.current = false;
+      localStorage.removeItem(SIGNED_OUT_KEY);
+      setSignedOut(false);
       await refreshToken(name);
     },
     [refreshToken]
   );
+
+  const signOut = useCallback(() => {
+    signedOutRef.current = true;
+    localStorage.setItem(SIGNED_OUT_KEY, "1");
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    setSignedOut(true);
+    setToken(null);
+    setError(null);
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
     registerTokenRefresher(() => refreshToken());
@@ -92,13 +114,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refreshToken]);
 
   useEffect(() => {
-    if (!token && !error) {
+    if (!token && !error && !signedOut) {
       void reauth();
     }
-  }, [token, error, reauth]);
+  }, [token, error, reauth, signedOut]);
 
   return (
-    <AuthContext.Provider value={{ token, officerName, loading, error, reauth }}>
+    <AuthContext.Provider value={{ token, officerName, loading, error, reauth, signedOut, signOut }}>
       {children}
     </AuthContext.Provider>
   );

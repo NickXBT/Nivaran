@@ -1,3 +1,4 @@
+import { citizenBodyFont } from "../theme";
 import {
   AudioModule,
   RecordingPresets,
@@ -143,7 +144,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#2563eb",
   },
   btnRecording: { backgroundColor: "#be123c" },
-  btnText: { color: "#ffffff", fontSize: 12, fontWeight: "700" },
+  btnText: { color: "#ffffff", fontFamily: citizenBodyFont, fontSize: 15, fontWeight: "700" },
   clearBtn: {
     paddingHorizontal: 10,
     paddingVertical: 8,
@@ -151,7 +152,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#cbd5e1",
   },
-  clearText: { fontSize: 12, color: "#475569" },
-  hint: { fontSize: 11, color: "#059669", marginTop: 4 },
-  err: { fontSize: 11, color: "#be123c", marginTop: 4 },
+  clearText: { fontFamily: citizenBodyFont, fontSize: 15, color: "#475569" },
+  hint: { fontFamily: citizenBodyFont, fontSize: 14, color: "#059669", marginTop: 4 },
+  err: { fontFamily: citizenBodyFont, fontSize: 14, color: "#be123c", marginTop: 4 },
 });

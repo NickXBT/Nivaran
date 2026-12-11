@@ -284,7 +284,7 @@ export function OutreachHubPage({
       </section>
 
       {/* Main Split: Select Case + Calling Agent Studio */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
         {/* Left: Case Selector List */}
         <section className="bg-white border border-blue-200 rounded-2xl p-4 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
@@ -372,7 +372,7 @@ export function OutreachHubPage({
         </section>
 
         {/* Right: Autonomous Calling Agent & Dispatch Controls */}
-        <section className="lg:col-span-2 bg-white border border-blue-200 rounded-2xl p-5 shadow-xs space-y-5">
+        <section className="xl:col-span-2 bg-white border border-blue-200 rounded-2xl p-5 shadow-xs space-y-5">
           {!selectedTicket || !voicePreview ? (
             <div className="p-8 text-center text-sm text-slate-700">
               Select a complaint on the left to preview its spoken calling script and safety rules.
@@ -434,7 +434,7 @@ export function OutreachHubPage({
                       <div className="text-xs font-bold uppercase tracking-wide text-blue-900">
                         Exact Autonomous Voice Call Script
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <select
                           aria-label="Voice preview language"
                           value={language}
@@ -457,7 +457,7 @@ export function OutreachHubPage({
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-lg bg-white border border-blue-200 text-sm text-slate-900 leading-relaxed">
+                    <div className="p-4 rounded-lg bg-white border border-blue-200 text-base text-slate-900 leading-relaxed">
                       &ldquo;{voicePreview.call_script}&rdquo;
                     </div>
 

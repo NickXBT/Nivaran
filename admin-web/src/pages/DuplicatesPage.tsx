@@ -54,7 +54,7 @@ export function DuplicatesPage({
   return (
     <div className="space-y-4 text-xs">
       <div className="p-4 bg-white border border-blue-200 rounded-2xl space-y-1 text-slate-700">
-        <div className="font-bold text-sm text-slate-900">
+        <div className="font-bold text-base text-slate-900">
           Grouped Duplicate Incidents (Zero Silent Drops)
         </div>
         <p className="leading-relaxed">
@@ -80,7 +80,7 @@ export function DuplicatesPage({
               <div key={grp.group_id} className="bg-white border border-blue-200 rounded-2xl p-4 space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <div className="text-sm font-bold text-slate-900">{grp.title}</div>
+                    <div className="text-base font-bold text-slate-900">{grp.title}</div>
                     <div className="text-slate-600 mt-0.5">
                       Issue: <span className="font-semibold">{cat?.subcategory || grp.category_id}</span>{" "}
                       ({grp.category_id}) · {grp.broad_location_locality || "Area"},{" "}
@@ -90,7 +90,7 @@ export function DuplicatesPage({
                       </span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="px-2.5 py-0.5 rounded bg-slate-100 font-semibold text-slate-700">
                       {grp.status === "CONFIRMED"
                         ? "Confirmed Cluster"

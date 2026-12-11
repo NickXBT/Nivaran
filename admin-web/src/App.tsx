@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Landmark } from "lucide-react";
 import { Layout, type AdminTab } from "./components/Layout";
 import {
   api,
@@ -24,7 +25,7 @@ import { QueuePage } from "./pages/QueuePage";
 import { SlaAlertsPage } from "./pages/SlaAlertsPage";
 
 function DashboardShell() {
-  const { token, officerName, loading: authLoading, error: authError, reauth } = useAuth();
+  const { token, officerName, loading: authLoading, error: authError, reauth, signedOut, signOut } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const [activeTicketId, setActiveTicketId] = useState<string | null>(null);
   const [queueDeptFilter, setQueueDeptFilter] = useState("");
@@ -153,6 +154,23 @@ function DashboardShell() {
     );
   }
 
+  if (signedOut) {
+    return (
+      <main className="command-shell min-h-screen grid place-items-center p-5">
+        <section className="district-panel w-full max-w-sm p-7 space-y-4">
+          <div className="command-mark size-11 grid place-items-center">
+            <Landmark className="size-6" aria-hidden="true" />
+          </div>
+          <h1 className="district-section-title">Officer Sign In</h1>
+          <p className="text-sm text-slate-700">You’re logged out of Nivaran Command.</p>
+          <button type="button" className="complaints-view" onClick={() => void reauth()}>
+            Sign in as demo officer
+          </button>
+        </section>
+      </main>
+    );
+  }
+
   if (authError || !token) {
     return (
       <div className="p-8 max-w-md mx-auto">
@@ -192,6 +210,12 @@ function DashboardShell() {
       onRefresh={() => void loadCore(false)}
       onRunDemo={() => void handleRunDemo()}
       onExportCsv={() => exportQueueBriefCsv(queue, catMap, deptMap)}
+      onSignOut={() => {
+        handleSelectTab("overview");
+        setQueue([]);
+        setBanner(null);
+        signOut();
+      }}
     >
       {banner && (
         <div className="mb-4 px-4 py-3 rounded-xl border border-emerald-300 bg-white text-sm font-medium text-slate-900 shadow-xs flex items-center justify-between">

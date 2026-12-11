@@ -1,3 +1,4 @@
+import { citizenBodyFont } from "../theme";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import React, { useState } from "react";
@@ -173,8 +174,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#f8fafc",
     marginTop: 8,
   },
-  sectionTitle: { fontSize: 13, fontWeight: "700", color: "#0f172a", marginBottom: 6 },
-  label: { fontSize: 11, fontWeight: "600", color: "#475569", marginTop: 6, marginBottom: 4 },
+  sectionTitle: { fontFamily: citizenBodyFont, fontSize: 18, fontWeight: "800", color: "#0f172a", marginBottom: 6 },
+  label: { fontFamily: citizenBodyFont, fontSize: 14, fontWeight: "700", color: "#253247", marginTop: 6, marginBottom: 4 },
   talukaScroll: { marginBottom: 6 },
   chip: {
     paddingHorizontal: 11,
@@ -186,7 +187,7 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   chipActive: { backgroundColor: "#2563eb", borderColor: "#2563eb" },
-  chipText: { fontSize: 11, color: "#334155", fontWeight: "600" },
+  chipText: { fontFamily: citizenBodyFont, fontSize: 14, color: "#334155", fontWeight: "700" },
   chipTextActive: { color: "#ffffff", fontWeight: "700" },
   input: {
     borderWidth: 1,
@@ -194,7 +195,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 8,
-    fontSize: 13,
+    fontFamily: citizenBodyFont, fontSize: 16,
     backgroundColor: "#ffffff",
   },
   btnRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
@@ -206,10 +207,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#bfdbfe",
   },
-  actionText: { fontSize: 12, color: "#1d4ed8", fontWeight: "700" },
+  actionText: { fontFamily: citizenBodyFont, fontSize: 15, color: "#1d4ed8", fontWeight: "700" },
   clearBtn: { paddingHorizontal: 10, paddingVertical: 8 },
-  clearText: { fontSize: 12, color: "#be123c", fontWeight: "600" },
-  meta: { fontSize: 11, color: "#1e40af", marginTop: 6, fontWeight: "600" },
+  clearText: { fontFamily: citizenBodyFont, fontSize: 15, color: "#be123c", fontWeight: "700" },
+  meta: { fontFamily: citizenBodyFont, fontSize: 14, color: "#1e40af", marginTop: 6, fontWeight: "700" },
   preview: { width: "100%", height: 140, borderRadius: 8, marginTop: 8 },
-  statusMsg: { fontSize: 11, color: "#2563eb", marginTop: 6, fontWeight: "600" },
+  statusMsg: { fontFamily: citizenBodyFont, fontSize: 14, color: "#2563eb", marginTop: 6, fontWeight: "700" },
 });

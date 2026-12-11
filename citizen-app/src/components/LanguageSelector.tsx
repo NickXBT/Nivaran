@@ -1,3 +1,4 @@
+import { citizenBodyFont } from "../theme";
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import type { AppLanguage } from "../i18n/translations";
@@ -48,6 +49,6 @@ const styles = StyleSheet.create({
     backgroundColor: COMMAND_THEME.primary,
     borderColor: COMMAND_THEME.primary,
   },
-  text: { fontSize: 12, color: COMMAND_THEME.primaryText, fontWeight: "600" },
+  text: { fontFamily: citizenBodyFont, fontSize: 15, color: COMMAND_THEME.primaryText, fontWeight: "700" },
   textActive: { color: "#ffffff" },
 });

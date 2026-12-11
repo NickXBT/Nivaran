@@ -3,19 +3,23 @@ import {
   AlertTriangle,
   BookOpen,
   Bot,
+  Landmark,
+  LogOut,
+  UserRound,
   Compass,
   CopyCheck,
   Database,
   Download,
   LayoutList,
   MapPin,
+  PanelLeft,
   PhoneCall,
   Play,
   RefreshCw,
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { LiveStreamStatus } from "../lib/api";
 
 export type AdminTab =
@@ -50,6 +54,7 @@ interface LayoutProps {
   onRefresh: () => void;
   onRunDemo: () => void;
   onExportCsv: () => void;
+  onSignOut: () => void;
   children: ReactNode;
 }
 
@@ -58,7 +63,6 @@ interface NavGroup {
   items: Array<{
     id: AdminTab;
     label: string;
-    subtitle: string;
     icon: typeof LayoutList;
     badge?: number;
     badgeTone?: string;
@@ -76,14 +80,18 @@ export function Layout({
   onRefresh,
   onRunDemo,
   onExportCsv,
+  onSignOut,
   children,
 }: LayoutProps) {
+  const [sidebarVisible, setSidebarVisible] = useState(true);
   const sidebarWrapRef = useRef<HTMLElement | null>(null);
   const sidebarContentRef = useRef<HTMLDivElement | null>(null);
   const mainWrapRef = useRef<HTMLDivElement | null>(null);
   const mainContentRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
     const isDesktop = window.matchMedia("(min-width: 768px)").matches;
     const instances: Lenis[] = [];
 
@@ -135,35 +143,43 @@ export function Layout({
 
   // Scroll main view smoothly back to top when switching sections
   useEffect(() => {
-    if (mainWrapRef.current) {
-      mainWrapRef.current.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    mainWrapRef.current?.scrollTo({ top: 0, behavior: reducedMotion ? "instant" : "smooth" });
+    if (reducedMotion || activeTab === "overview") return;
+
+    const entrance = mainContentRef.current?.animate(
+      [{ opacity: 0, translate: "0 6px" }, { opacity: 1, translate: "0 0" }],
+      { duration: 240, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+    );
+    return () => entrance?.cancel();
   }, [activeTab]);
 
   const groups: NavGroup[] = [
     {
-      heading: "Command Operations",
+      heading: "Workspace",
       items: [
         {
           id: "overview",
-          label: "Command Overview",
-          subtitle: "Visual insights, auto-closed brief",
+          label: "Dashboard",
           icon: Compass,
           badge: stats.needsDecision || undefined,
           badgeTone: "bg-amber-100 text-amber-900 border border-amber-300",
         },
         {
           id: "queue",
-          label: "Active Cases",
-          subtitle: "Live complaints & status",
+          label: "Active Complaints",
           icon: LayoutList,
-          badge: stats.total || undefined,
+          badge: stats.total,
           badgeTone: "bg-blue-100 text-blue-900 border border-blue-200",
         },
+      ],
+    },
+    {
+      heading: "Complaint Operations",
+      items: [
         {
           id: "duplicates",
           label: "Duplicate Incidents",
-          subtitle: "Linked repeat reports",
           icon: CopyCheck,
           badge: stats.clusters || undefined,
           badgeTone: "bg-sky-100 text-sky-900 border border-sky-200",
@@ -171,7 +187,6 @@ export function Layout({
         {
           id: "sla",
           label: "Delay & SLA Watchdog",
-          subtitle: "Deadline risks & citizen alerts",
           icon: AlertTriangle,
           badge: stats.slaAtRisk || undefined,
           badgeTone: "bg-rose-100 text-rose-900 border border-rose-200",
@@ -179,13 +194,11 @@ export function Layout({
         {
           id: "assistant",
           label: "Command Assistant",
-          subtitle: "Clean AI chat & active cases",
           icon: Bot,
         },
         {
           id: "outreach",
           label: "WhatsApp & Calling Agent",
-          subtitle: "Voice calls, SMS & privacy locks",
           icon: PhoneCall,
         },
       ],
@@ -196,7 +209,6 @@ export function Layout({
         {
           id: "teams",
           label: "Officers & Teams",
-          subtitle: "Assign cases to departments",
           icon: Users,
           badge: stats.teams || undefined,
           badgeTone: "bg-blue-100 text-blue-900 border border-blue-200",
@@ -204,7 +216,6 @@ export function Layout({
         {
           id: "map",
           label: "Nanded Area Map",
-          subtitle: "Complaints across 16 talukas",
           icon: MapPin,
         },
       ],
@@ -215,90 +226,75 @@ export function Layout({
         {
           id: "history",
           label: "Past Cases & Policies",
-          subtitle: "800 district records & 30 rules",
           icon: Database,
         },
         {
           id: "audit",
           label: "Decision Action Log",
-          subtitle: "Verified officer & agent ledger",
           icon: ShieldCheck,
         },
         {
           id: "guide",
           label: "How This Centre Works",
-          subtitle: "Operating guide & principles",
           icon: BookOpen,
         },
       ],
     },
   ];
 
+  const activeLabel = groups.flatMap((group) => group.items).find(({ id }) => id === activeTab)?.label;
+  const pageTitle = activeTab === "overview" ? "Officer Dashboard" : activeLabel;
+
   return (
-    <div className="min-h-screen md:h-screen md:overflow-hidden bg-[#f2f6fc] flex flex-col md:flex-row">
-      {/* Crisp Blue & White Left Command Navigation with Dedicated Lenis Scroll */}
+    <div className="min-h-screen md:h-screen md:overflow-hidden command-shell flex flex-col md:flex-row">
       <aside
+        id="officer-sidebar"
         ref={sidebarWrapRef}
-        className="w-full md:w-72 md:h-full md:overflow-y-auto sidebar-scroll bg-white text-slate-900 shrink-0 border-b md:border-b-0 md:border-r border-blue-200 shadow-xs"
+        hidden={!sidebarVisible}
+        className="command-sidebar w-full md:w-[18.5rem] xl:w-[20rem] md:h-full md:overflow-y-auto sidebar-scroll shrink-0"
       >
         <div ref={sidebarContentRef} className="min-h-full flex flex-col">
-          <div className="p-4 border-b border-blue-200 bg-gradient-to-br from-blue-50 to-white">
+          <div className="command-brand px-5 py-6">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-blue-600 text-white font-bold flex items-center justify-center shadow-xs shrink-0">
-                N
+              <div className="command-mark size-11 flex items-center justify-center shrink-0">
+                <Landmark className="size-5" aria-hidden="true" />
               </div>
               <div>
-                <div className="text-base font-bold tracking-tight text-slate-950">
+                <div className="command-brand-title font-bold tracking-tight">
                   Nivaran Command
                 </div>
-                <div className="text-xs text-blue-700 font-semibold">
+                <div className="command-brand-caption text-xs text-blue-700 font-bold">
                   Nanded District Operations
                 </div>
               </div>
             </div>
-            <p className="text-xs text-slate-600 mt-2 leading-relaxed hidden md:block">
-              Civic analytics, department allocation, privacy safeguards &amp; citizen outreach.
-            </p>
           </div>
 
-          <nav className="flex md:flex-col gap-3.5 p-3 overflow-x-auto md:overflow-visible">
+          <nav aria-label="Officer navigation" className="flex md:flex-col gap-2 px-4 py-4 overflow-x-auto md:overflow-visible">
             {groups.map((grp) => (
               <div key={grp.heading} className="flex md:flex-col gap-1 shrink-0">
-                <div className="hidden md:block px-2.5 pt-0.5 text-[11px] font-bold uppercase tracking-wider text-blue-800">
-                  {grp.heading}
-                </div>
-                {grp.items.map(({ id, label, subtitle, icon: Icon, badge, badgeTone }) => {
+                {grp.items.map(({ id, label, icon: Icon, badge, badgeTone }) => {
                   const active = activeTab === id;
                   return (
                     <button
                       key={id}
                       type="button"
                       onClick={() => onSelectTab(id)}
-                      className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left whitespace-nowrap border transition-all ${
-                        active
-                          ? "bg-blue-600 text-white border-blue-700 shadow-xs"
-                          : "text-slate-800 border-transparent hover:bg-blue-50 hover:border-blue-200"
-                      }`}
+                      aria-current={active ? "page" : undefined}
+                      className="command-nav-item flex items-center justify-between gap-2 px-3 py-2 text-left whitespace-nowrap"
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
                         <Icon
-                          className={`w-4 h-4 shrink-0 ${active ? "text-white" : "text-blue-700"}`}
+                          className="command-nav-icon w-4 h-4 shrink-0" aria-hidden="true"
                         />
                         <span className="min-w-0">
-                          <span className="block text-[13px] font-semibold truncate">{label}</span>
-                          <span
-                            className={`hidden md:block text-[11px] truncate ${
-                              active ? "text-blue-100" : "text-slate-600"
-                            }`}
-                          >
-                            {subtitle}
-                          </span>
+                          <span className="command-nav-label block font-semibold">{label}</span>
                         </span>
                       </span>
-                      {typeof badge === "number" && badge > 0 && (
+                      {typeof badge === "number" && (
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
-                            active ? "bg-white text-blue-800" : badgeTone || "bg-blue-100 text-blue-900"
+                          className={`px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${
+                            active ? "bg-[#11243d] text-white" : badgeTone || "bg-blue-100 text-blue-900"
                           }`}
                         >
                           {badge}
@@ -312,7 +308,7 @@ export function Layout({
           </nav>
 
           {/* Bottom Sidebar Quick Tools & Officer Session */}
-          <div className="mt-auto hidden md:block p-3.5 border-t border-blue-200 bg-blue-50/40 space-y-2.5 text-xs">
+          <div className="command-session mt-auto hidden md:block p-4 space-y-3 text-xs">
             <button
               type="button"
               onClick={onExportCsv}
@@ -322,9 +318,18 @@ export function Layout({
               <span>Export Daily Case Brief (.csv)</span>
             </button>
 
-            <div className="pt-1.5 border-t border-blue-200 text-slate-700">
-              <div className="text-slate-950 font-semibold text-sm">{officerName}</div>
-              <div className="text-xs text-blue-700 font-medium">Duty Supervisor · Nanded District</div>
+            <div className="command-profile">
+              <span className="command-profile-avatar">
+                <UserRound className="size-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <div className="font-bold text-sm">{officerName}</div>
+                <div className="text-xs text-slate-600">Duty Supervisor</div>
+              </div>
+              <button type="button" className="command-sign-out col-span-2" onClick={onSignOut}>
+                <LogOut className="size-4" aria-hidden="true" />
+                Log out
+              </button>
             </div>
           </div>
         </div>
@@ -332,78 +337,112 @@ export function Layout({
 
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0 md:h-full md:overflow-hidden">
-        <header className="bg-white border-b border-blue-200 px-5 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <div className="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-950 font-semibold tabular-nums">
-              Total Active: <span className="font-bold">{stats.total}</span>
+        <header className="command-toolbar px-4 sm:px-7 py-3 shrink-0">
+          <div className="command-toolbar-row flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                className="command-sidebar-toggle"
+                onClick={() => setSidebarVisible((visible) => !visible)}
+                aria-controls="officer-sidebar"
+                aria-expanded={sidebarVisible}
+              >
+                <PanelLeft className="size-4" aria-hidden="true" />
+                <span>Sidebar</span>
+              </button>
+              <span className="command-page-title">{pageTitle}</span>
             </div>
-            <div className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-950 border border-amber-300 font-semibold tabular-nums">
-              Needs Decision: <span className="font-bold">{stats.needsDecision}</span>
-            </div>
-            <div className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-950 border border-rose-300 font-semibold tabular-nums">
-              Protected Sensitive: <span className="font-bold">{stats.sensitive}</span>
-            </div>
-            <div className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-950 border border-indigo-200 font-semibold tabular-nums">
-              Citizen Disputed: <span className="font-bold">{stats.disputed}</span>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                title="Real-time Server-Sent Events stream from backend"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${
+                  liveStatus === "live"
+                    ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+                    : "bg-amber-50 border-amber-300 text-amber-900"
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    liveStatus === "live" ? "bg-emerald-500 motion-safe:animate-pulse" : "bg-amber-500"
+                  }`}
+                />
+                <span>
+                  {liveStatus === "live"
+                    ? "Live Sync"
+                    : liveStatus === "reconnecting"
+                      ? "Reconnecting..."
+                      : "Connecting..."}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onExportCsv}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-blue-300 bg-white text-blue-900 ${sidebarVisible ? "md:hidden" : ""}`}
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export CSV</span>
+              </button>
+              <button
+                type="button"
+                className={`command-sign-out ${sidebarVisible ? "md:hidden" : ""}`}
+                onClick={onSignOut}
+              >
+                <LogOut className="size-4" aria-hidden="true" />
+                Log out
+              </button>
+              <button
+                type="button"
+                onClick={onRunDemo}
+                disabled={runningDemo}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 shadow-2xs"
+              >
+                <Play className="w-3.5 h-3.5" />
+                <span>{runningDemo ? "Running 3 Scenarios..." : "Run 3 Demo Scenarios"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={refreshing}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold border border-blue-300 bg-white text-blue-900 hover:bg-blue-50 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                <span>Refresh</span>
+              </button>
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div
-              title="Real-time Server-Sent Events stream from backend"
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${
-                liveStatus === "live"
-                  ? "bg-emerald-50 border-emerald-300 text-emerald-900"
-                  : "bg-amber-50 border-amber-300 text-amber-900"
-              }`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  liveStatus === "live" ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
-                }`}
-              />
-              <span>
-                {liveStatus === "live"
-                  ? "Live Sync"
-                  : liveStatus === "reconnecting"
-                    ? "Reconnecting..."
-                    : "Connecting..."}
-              </span>
+          <div className="command-toolbar-stats">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <div className="command-counter command-counter--active">
+                Total Active: <span className="font-bold">{stats.total}</span>
+              </div>
+              <div className="command-counter command-counter--decision">
+                Needs Decision: <span className="font-bold">{stats.needsDecision}</span>
+              </div>
+              <div className="command-counter command-counter--protected">
+                Protected Sensitive: <span className="font-bold">{stats.sensitive}</span>
+              </div>
+              <div className="command-counter command-counter--disputed">
+                Citizen Disputed: <span className="font-bold">{stats.disputed}</span>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={onExportCsv}
-              className="md:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-blue-300 bg-white text-blue-900"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export CSV</span>
-            </button>
-            <button
-              type="button"
-              onClick={onRunDemo}
-              disabled={runningDemo}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 shadow-2xs"
-            >
-              <Play className="w-3.5 h-3.5" />
-              <span>{runningDemo ? "Running 3 Scenarios..." : "Run 3 Demo Scenarios"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={refreshing}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-blue-300 bg-white text-blue-900 hover:bg-blue-50 disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
-              <span>Refresh</span>
-            </button>
           </div>
         </header>
 
         {/* Dedicated Lenis Smooth-Scroll Viewport for Main Content */}
         <div ref={mainWrapRef} className="flex-1 md:overflow-y-auto min-w-0">
-          <main ref={mainContentRef} className="p-5 md:p-6">
+          <main ref={mainContentRef} className="command-content p-4 sm:p-7 lg:p-9">
             {children}
           </main>
+        </div>
+      </div>
+
+      <div key={activeTab} className="command-route-transition" aria-hidden="true">
+        <div className="command-route-card">
+          <span className="command-route-mark"><Landmark className="size-7" /></span>
+          <strong>Nivaran Command</strong>
+          <span className="command-route-caption">{pageTitle}</span>
+          <span className="command-route-progress" />
         </div>
       </div>
     </div>

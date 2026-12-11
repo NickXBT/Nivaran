@@ -1,3 +1,4 @@
+import { citizenHeadingFont, citizenBodyFont } from "../theme";
 import React, { useState } from "react";
 import {
   ScrollView,
@@ -136,12 +137,6 @@ export function ChatIntakeScreen({
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-      <View style={styles.heroBanner}>
-        <Text style={styles.heroTitle}>Direct Link · District Command Centre</Text>
-        <Text style={styles.heroSub}>
-          Multilingual AI intake · Protected PII vault · Real-time ticket sync
-        </Text>
-      </View>
       <LanguageSelector value={language} onChange={onChangeLanguage} />
 
       {lastCreated ? (
@@ -314,17 +309,6 @@ export function ChatIntakeScreen({
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { padding: 8, paddingBottom: 32 },
-  heroBanner: {
-    backgroundColor: "#eff6ff",
-    borderColor: "#bfdbfe",
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    marginBottom: 10,
-  },
-  heroTitle: { fontSize: 12, fontWeight: "700", color: "#1e40af" },
-  heroSub: { fontSize: 11, color: "#3b82f6", marginTop: 2 },
   card: {
     backgroundColor: "#ffffff",
     borderRadius: 14,
@@ -332,13 +316,14 @@ const styles = StyleSheet.create({
     borderColor: "#dbeafe",
     padding: 14,
   },
-  title: { fontSize: 15, fontWeight: "800", color: "#0f172a", marginBottom: 8 },
+  title: { fontFamily: citizenHeadingFont, fontSize: 22, fontWeight: "800", color: "#0a0a0a", marginBottom: 8 },
   textarea: {
     borderWidth: 1,
     borderColor: "#cbd5e1",
     borderRadius: 10,
     padding: 10,
-    fontSize: 14,
+    fontFamily: citizenBodyFont,
+    fontSize: 16,
     minHeight: 92,
     textAlignVertical: "top",
     color: "#0f172a",
@@ -356,7 +341,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#dbeafe",
   },
-  switchLabel: { fontSize: 13, fontWeight: "600", color: "#1e3a8a" },
+  switchLabel: { fontFamily: citizenBodyFont, fontSize: 15, fontWeight: "700", color: "#1e3a8a" },
   primaryBtn: {
     marginTop: 14,
     backgroundColor: "#2563eb",
@@ -380,8 +365,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#eff6ff",
     alignItems: "center",
   },
-  secondaryBtnText: { color: "#1d4ed8", fontWeight: "700", fontSize: 13 },
-  primaryBtnText: { color: "#ffffff", fontWeight: "700", fontSize: 13 },
+  secondaryBtnText: { color: "#1d4ed8", fontFamily: citizenBodyFont, fontWeight: "800", fontSize: 15 },
+  primaryBtnText: { color: "#ffffff", fontFamily: citizenBodyFont, fontWeight: "800", fontSize: 15 },
   disabledBtn: { opacity: 0.6 },
   error: { color: "#be123c", fontSize: 12, marginTop: 8 },
   draftBox: {
@@ -392,7 +377,7 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 6,
   },
-  draftRow: { fontSize: 13, color: "#0f172a", lineHeight: 19 },
+  draftRow: { fontFamily: citizenBodyFont, fontSize: 16, color: "#0a0a0a", lineHeight: 23 },
   bold: { fontWeight: "700", color: "#1e3a8a" },
   missingText: { fontSize: 12, color: "#b45309", marginTop: 4 },
   privacyTag: { fontSize: 12, fontWeight: "700", color: "#be123c", marginTop: 4 },

@@ -1,3 +1,4 @@
+import { citizenBodyFont } from "../theme";
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
 import React, { useEffect, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -157,7 +158,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#2563eb",
     borderColor: "#2563eb",
   },
-  btnText: { fontSize: 12, fontWeight: "700", color: "#1d4ed8" },
+  btnText: { fontFamily: citizenBodyFont, fontSize: 15, fontWeight: "700", color: "#1d4ed8" },
   btnTextPlaying: { color: "#ffffff" },
-  error: { fontSize: 11, color: "#b45309", marginTop: 2 },
+  error: { fontFamily: citizenBodyFont, fontSize: 14, color: "#b45309", marginTop: 2 },
 });

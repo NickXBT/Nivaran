@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   CopyCheck,
   Flame,
+  LayoutList,
   MapPin,
   ShieldAlert,
   Users,
@@ -41,6 +42,17 @@ interface CommandOverviewPageProps {
 }
 
 type AnalyticsScope = "combined" | "live" | "historical";
+
+const officerShortcuts = [
+  { tab: "teams", icon: Users, label: "Officers & Teams" },
+  { tab: "sla", icon: AlertTriangle, label: "Delay Alerts" },
+  { tab: "map", icon: MapPin, label: "Nanded Area Map" },
+  { tab: "assistant", icon: Bot, label: "Command Assistant" },
+] satisfies ReadonlyArray<{
+  tab: AdminTab;
+  icon: typeof Users;
+  label: string;
+}>;
 
 export function CommandOverviewPage({
   token,
@@ -80,8 +92,6 @@ export function CommandOverviewPage({
   );
 
   const urgentTickets = useMemo(() => queue.filter(needsOfficerDecision), [queue]);
-  const sensitiveTickets = queue.filter((g) => g.sensitive || g.identity_hiding);
-  const disputedTickets = queue.filter((g) => g.status === "Disputed");
   const autoResolved = queue.filter((g) => g.ai_auto_closed || g.status === "Auto-Resolved");
   const clusterCount = new Set(queue.map((g) => g.duplicate_group_id).filter(Boolean)).size;
 
@@ -95,146 +105,160 @@ export function CommandOverviewPage({
   );
 
   return (
-    <div className="space-y-6 text-sm text-slate-800">
+    <div className="district-overview space-y-6 lg:space-y-8 text-base text-slate-800">
       {/* Executive Situation Briefing & Top Counters */}
-      <section className="bg-white border border-blue-200 rounded-2xl p-5 shadow-xs space-y-4">
+      <section className="district-brief p-5 sm:px-7 sm:py-6 space-y-4" aria-labelledby="district-brief-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wide text-blue-700">
+            <div className="district-brief-label text-sm font-bold uppercase">
               Nanded District Operations &amp; Analysis Desk
             </div>
-            <h1 className="text-2xl font-bold text-slate-950 mt-0.5">
-              District Briefing &amp; Priority Action Centre
+            <h1 id="district-brief-title" className="district-brief-title mt-1">
+              Officer Dashboard
             </h1>
           </div>
           <button
             type="button"
             onClick={() => onNavigateTab("guide")}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-blue-300 bg-blue-50 text-blue-900 text-xs font-semibold hover:bg-blue-100"
+            className="district-brief-guide inline-flex items-center gap-2 px-3.5 py-2 text-sm font-semibold"
           >
-            <BookOpen className="w-4 h-4 text-blue-700" />
+            <BookOpen className="w-4 h-4" />
             <span>How This Centre Works</span>
           </button>
         </div>
 
-        <p className="text-sm text-slate-700 leading-relaxed">
-          {queue.length === 0 ? (
-            <>
-              The active queue currently holds{" "}
-              <span className="font-semibold text-slate-950">0 incoming complaints</span>. All{" "}
-              {departments.length} district departments, {categories.length} issue rules, and{" "}
-              {analytics?.summary.historical_total ?? 800} past Nanded records are loaded below. Click{" "}
-              <span className="font-semibold text-blue-800">Run 3 Demo Scenarios</span> above or file
-              a complaint in the citizen app to populate live routing.
-            </>
-          ) : (
-            <>
-              Currently tracking{" "}
-              <span className="font-semibold text-slate-950">{queue.length} active complaints</span>{" "}
-              alongside{" "}
-              <span className="font-semibold text-slate-950">
-                {analytics?.summary.historical_total ?? 800} past district cases
-              </span>
-              .{" "}
-              <span className="font-semibold text-amber-900">
-                {urgentTickets.length} active case{urgentTickets.length === 1 ? " awaits" : "s await"}{" "}
-                officer decision
-              </span>
-              {sensitiveTickets.length > 0
-                ? ` (${sensitiveTickets.length} identity-protected report${
-                    sensitiveTickets.length === 1 ? "" : "s"
-                  } locked for officer review)`
-                : ""}
-              {disputedTickets.length > 0 ? `, ${disputedTickets.length} reopened on citizen dispute` : ""}.{" "}
-              {autoResolved.length} routine issue{autoResolved.length === 1 ? " has" : "s have"} been
-              auto-resolved by agent workflow while keeping citizen confirmation open.
-            </>
-          )}
-        </p>
+      </section>
 
-        {/* Primary Metric Blocks */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
-          <button
-            type="button"
-            onClick={() => onNavigateTab("queue")}
-            className="text-left p-4 rounded-xl border border-amber-300 bg-amber-50/70 hover:bg-amber-50 transition-colors"
-          >
-            <div className="flex items-center justify-between text-amber-950 font-semibold text-sm">
-              <span>Needs Your Decision</span>
-              <ShieldAlert className="w-4 h-4 text-amber-700" />
+      <section className="district-panel complaints-preview" aria-labelledby="active-complaints-title">
+        <div className="complaints-heading">
+          <div className="flex items-center gap-3">
+            <span className="complaints-icon"><LayoutList className="size-5" aria-hidden="true" /></span>
+            <div>
+              <h2 id="active-complaints-title" className="district-section-title">Active Complaints</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                {urgentTickets.length} awaiting an officer decision
+              </p>
             </div>
-            <div className="text-3xl font-bold text-slate-950 mt-1.5 tabular-nums">
-              {urgentTickets.length}
-            </div>
-            <div className="text-xs text-amber-900 mt-1">
-              Sensitive, disputed, grouped, or delay-risk tickets
-            </div>
+          </div>
+          <button type="button" onClick={() => onNavigateTab("queue")} className="complaints-view">
+            View all complaints <ArrowRight className="size-4" aria-hidden="true" />
           </button>
+        </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigateTab("teams")}
-            className="text-left p-4 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/70 transition-colors"
-          >
-            <div className="flex items-center justify-between text-blue-950 font-semibold text-sm">
-              <span>District Departments</span>
-              <Users className="w-4 h-4 text-blue-700" />
-            </div>
-            <div className="text-3xl font-bold text-slate-950 mt-1.5 tabular-nums">
-              {departments.length}
-            </div>
-            <div className="text-xs text-blue-900 mt-1">
-              Departments &amp; duty officers ready for assignment
-            </div>
-          </button>
+        {queue.length === 0 ? (
+          <p className="complaints-empty text-sm text-slate-600">
+            No complaints in the queue. Run the demo scenarios to explore sample cases.
+          </p>
+        ) : (
+          <ul className="complaints-list">
+            {[...urgentTickets, ...queue.filter((ticket) => !needsOfficerDecision(ticket))]
+              .slice(0, 3)
+              .map((ticket) => {
+                const status = formatStatusBadge(ticket.status);
+                return (
+                  <li key={ticket.grievance_id}>
+                    <button type="button" onClick={() => onSelectTicket(ticket)} className="complaint-row">
+                      <span className="min-w-0">
+                        <span className="block font-bold text-slate-950">
+                          {catMap.get(ticket.category_id)?.subcategory || ticket.category_id}
+                        </span>
+                        <span className="block text-sm text-slate-600">
+                          {deptMap.get(ticket.department_id)?.department_name || ticket.department_id}
+                        </span>
+                      </span>
+                      <span className={`complaint-status rounded-full border px-2.5 py-1 text-xs font-semibold ${status.className}`}>
+                        {status.label}
+                      </span>
+                      <ArrowRight className="complaint-arrow size-4 shrink-0" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+      </section>
 
-          <button
-            type="button"
-            onClick={() => onNavigateTab("duplicates")}
-            className="text-left p-4 rounded-xl border border-indigo-200 bg-indigo-50/60 hover:bg-indigo-100/60 transition-colors"
-          >
-            <div className="flex items-center justify-between text-indigo-950 font-semibold text-sm">
-              <span>Grouped Incidents</span>
-              <CopyCheck className="w-4 h-4 text-indigo-700" />
-            </div>
-            <div className="text-3xl font-bold text-slate-950 mt-1.5 tabular-nums">
-              {clusterCount}
-            </div>
-            <div className="text-xs text-indigo-900 mt-1">
-              Repeat reports linked with all citizen IDs kept
-            </div>
-          </button>
+      <div className="district-metrics grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 xl:gap-5">
+        <button
+          type="button"
+          onClick={() => onNavigateTab("queue")}
+          className="district-metric district-metric--urgent text-left p-4 sm:p-5"
+        >
+          <div className="district-metric-label">
+            <span>Needs Your Decision</span>
+            <ShieldAlert className="w-4 h-4 text-amber-700" />
+          </div>
+          <div className="district-metric-value tabular-nums">
+            {urgentTickets.length}
+          </div>
+        </button>
 
-          <button
-            type="button"
-            onClick={() => onNavigateTab("queue")}
-            className="text-left p-4 rounded-xl border border-sky-300 bg-sky-50/80 hover:bg-sky-100/70 transition-colors"
-          >
-            <div className="flex items-center justify-between text-sky-950 font-semibold text-sm">
-              <span>Auto-Closed by Agent</span>
-              <CheckCircle2 className="w-4 h-4 text-blue-700" />
-            </div>
-            <div className="text-3xl font-bold text-slate-950 mt-1.5 tabular-nums">
-              {autoResolved.length}
-            </div>
-            <div className="text-xs text-sky-900 mt-1">
-              Routine solo fixes; citizens can reopen anytime
-            </div>
-          </button>
+        <button
+          type="button"
+          onClick={() => onNavigateTab("teams")}
+          className="district-metric district-metric--department text-left p-4 sm:p-5"
+        >
+          <div className="district-metric-label">
+            <span>District Departments</span>
+            <Users className="w-4 h-4 text-blue-700" />
+          </div>
+          <div className="district-metric-value tabular-nums">
+            {departments.length}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab("duplicates")}
+          className="district-metric district-metric--grouped text-left p-4 sm:p-5"
+        >
+          <div className="district-metric-label">
+            <span>Grouped Incidents</span>
+            <CopyCheck className="w-4 h-4 text-indigo-700" />
+          </div>
+          <div className="district-metric-value tabular-nums">
+            {clusterCount}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab("queue")}
+          className="district-metric district-metric--resolved text-left p-4 sm:p-5"
+        >
+          <div className="district-metric-label">
+            <span>Auto-Closed by Agent</span>
+            <CheckCircle2 className="w-4 h-4 text-blue-700" />
+          </div>
+          <div className="district-metric-value tabular-nums">
+            {autoResolved.length}
+          </div>
+        </button>
+      </div>
+
+      <section className="district-panel p-5 sm:p-6" aria-labelledby="officer-tools-title">
+        <h2 id="officer-tools-title" className="district-section-title">Officer Tools</h2>
+        <div className="officer-shortcuts mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {officerShortcuts.map(({ tab, icon: Icon, label }) => (
+            <button key={tab} type="button" onClick={() => onNavigateTab(tab)} className="officer-shortcut">
+              <Icon className="size-5 shrink-0" aria-hidden="true" />
+              <span className="font-bold">{label}</span>
+            </button>
+          ))}
         </div>
       </section>
 
       {/* District Analysis Infographics & Focus Centre */}
       {analytics && (
-        <section className="bg-white border border-blue-200 rounded-2xl p-5 shadow-xs space-y-5">
+        <section className="district-panel p-5 sm:p-7 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 pb-3.5">
             <div>
               <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-700">
                 <BarChart3 className="w-4 h-4" />
                 <span>Visual Analytics &amp; Infographics</span>
               </div>
-              <h2 className="text-lg font-bold text-slate-950 mt-0.5">
-                Where Complaints Originate &amp; Which Departments Need Attention
+              <h2 className="district-section-title mt-1">
+                Complaint Trends &amp; Department Priorities
               </h2>
               <p className="text-xs text-slate-700 mt-0.5">
                 Live queue + {analytics.summary.historical_total} historical Nanded records (
@@ -243,7 +267,7 @@ export function CommandOverviewPage({
               </p>
             </div>
 
-            <div className="flex rounded-xl border border-blue-200 bg-blue-50/60 p-1 text-xs">
+            <div className="flex flex-wrap rounded-lg border border-blue-200 bg-blue-50/60 p-1 text-xs">
               {(
                 [
                   { id: "combined", label: "Combined (Live + 800 Past)" },
@@ -255,6 +279,7 @@ export function CommandOverviewPage({
                   key={opt.id}
                   type="button"
                   onClick={() => setScope(opt.id)}
+                  aria-pressed={scope === opt.id}
                   className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
                     scope === opt.id
                       ? "bg-blue-600 text-white shadow-2xs"
@@ -268,7 +293,7 @@ export function CommandOverviewPage({
           </div>
 
           {/* 3 Executive Focus Callout Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="district-focus grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="p-4 rounded-xl border border-rose-300 bg-rose-50/60 space-y-2 flex flex-col justify-between">
               <div className="space-y-1">
                 <div className="text-xs font-bold text-rose-900 flex items-center gap-1.5">

@@ -1,3 +1,4 @@
+import { citizenHeadingFont, citizenBodyFont } from "../theme";
 import React, { useState } from "react";
 import {
   Linking,
@@ -203,7 +204,7 @@ const styles = StyleSheet.create({
     borderColor: "#bfdbfe",
     marginBottom: 10,
   },
-  backText: { color: "#1d4ed8", fontSize: 12, fontWeight: "700" },
+  backText: { color: "#1d4ed8", fontFamily: citizenBodyFont, fontSize: 15, fontWeight: "700" },
   card: {
     backgroundColor: "#ffffff",
     borderRadius: 14,
@@ -216,8 +217,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 8,
+    flexWrap: "wrap",
+    gap: 8,
   },
-  ticketId: { fontSize: 16, fontWeight: "800", color: "#0f172a" },
+  ticketId: { fontFamily: citizenHeadingFont, fontSize: 27, fontWeight: "800", color: "#0a0a0a" },
   statusBadge: {
     backgroundColor: "#eff6ff",
     borderWidth: 1,
@@ -226,10 +229,10 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 12,
   },
-  statusText: { fontSize: 12, fontWeight: "700", color: "#1d4ed8" },
+  statusText: { fontFamily: citizenBodyFont, fontSize: 15, fontWeight: "700", color: "#1d4ed8" },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 10 },
   chip: {
-    fontSize: 11,
+    fontFamily: citizenBodyFont, fontSize: 14,
     color: "#334155",
     backgroundColor: "#f8fafc",
     borderWidth: 1,
@@ -246,14 +249,14 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   sectionLabel: {
-    fontSize: 12,
-    fontWeight: "700",
+    fontFamily: citizenBodyFont, fontSize: 15,
+    fontWeight: "800",
     color: "#1e40af",
-    marginTop: 10,
+    marginTop: 12,
     marginBottom: 3,
   },
-  bodyText: { fontSize: 13, color: "#0f172a", lineHeight: 19 },
-  metaText: { fontSize: 12, color: "#334155" },
+  bodyText: { fontFamily: citizenBodyFont, fontSize: 18, color: "#0a0a0a", lineHeight: 27 },
+  metaText: { fontFamily: citizenBodyFont, fontSize: 16, color: "#27364b" },
   ttsWrap: { marginTop: 6, marginBottom: 2 },
   resolutionBox: {
     marginTop: 12,
@@ -265,7 +268,7 @@ const styles = StyleSheet.create({
   },
   disputeInfo: {
     marginTop: 10,
-    fontSize: 12,
+    fontFamily: citizenBodyFont, fontSize: 15,
     color: "#b45309",
     fontWeight: "600",
   },
@@ -279,7 +282,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#eff6ff",
     alignSelf: "flex-start",
   },
-  traceText: { fontSize: 12, fontWeight: "700", color: "#1d4ed8" },
+  traceText: { fontFamily: citizenBodyFont, fontSize: 15, fontWeight: "700", color: "#1d4ed8" },
   actionCard: {
     marginTop: 14,
     paddingTop: 10,
@@ -294,13 +297,13 @@ const styles = StyleSheet.create({
     marginTop: 6,
     marginBottom: 8,
   },
-  confirmBtnText: { color: "#ffffff", fontSize: 13, fontWeight: "700" },
+  confirmBtnText: { color: "#ffffff", fontFamily: citizenBodyFont, fontSize: 16, fontWeight: "700" },
   disputeInput: {
     borderWidth: 1,
     borderColor: "#cbd5e1",
     borderRadius: 8,
     padding: 10,
-    fontSize: 13,
+    fontFamily: citizenBodyFont, fontSize: 16,
     minHeight: 58,
     textAlignVertical: "top",
     marginTop: 4,
@@ -313,7 +316,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: "center",
   },
-  disputeBtnText: { color: "#ffffff", fontSize: 13, fontWeight: "700" },
-  errorText: { color: "#be123c", fontSize: 12, marginTop: 6 },
-  successText: { color: "#047857", fontSize: 12, marginTop: 6, fontWeight: "600" },
+  disputeBtnText: { color: "#ffffff", fontFamily: citizenBodyFont, fontSize: 16, fontWeight: "700" },
+  errorText: { color: "#be123c", fontFamily: citizenBodyFont, fontSize: 15, marginTop: 6 },
+  successText: { color: "#047857", fontFamily: citizenBodyFont, fontSize: 15, marginTop: 6, fontWeight: "600" },
 });

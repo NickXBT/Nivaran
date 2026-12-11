@@ -89,7 +89,13 @@ export function QueuePage({
   }, [queue, deptFilter, statusFilter, preset, search, catMap, deptMap]);
 
   return (
-    <div className="space-y-4 text-xs">
+    <div className="space-y-4 text-sm">
+      <header className="queue-heading">
+        <h1 className="district-section-title">Active Complaints</h1>
+        <p className="mt-1 text-sm text-slate-600">
+          {filtered.length} of {queue.length} complaints shown
+        </p>
+      </header>
       {/* Quick Triage Pills + Search */}
       <div className="bg-white border border-blue-200 rounded-2xl p-3.5 space-y-3">
         <div className="flex flex-wrap items-center gap-2">

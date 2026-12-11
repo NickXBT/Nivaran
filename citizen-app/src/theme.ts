@@ -1,6 +1,10 @@
+import { Platform } from "react-native";
+
+export const citizenHeadingFont = Platform.OS === "web" ? "Outfit, system-ui" : undefined;
+export const citizenBodyFont = Platform.OS === "web" ? "Plus Jakarta Sans, system-ui" : undefined;
+
 export const COMMAND_THEME = {
-  // Exact match to Nivaran Admin Command Centre palette (admin-web/src/index.css + Layout.tsx)
-  canvasBg: "#f2f6fc",
+  canvasBg: "#f8fafc",
   surface: "#ffffff",
   surfaceMuted: "#f8fafc",
   skyTint: "#eff6ff",
@@ -9,8 +13,8 @@ export const COMMAND_THEME = {
   border: "#e2e8f0",
   borderStrong: "#cbd5e1",
 
-  primary: "#2563eb", // Royal Command Blue
-  primaryDark: "#1d4ed8",
+  primary: "#1d4ed8",
+  primaryDark: "#1e40af",
   primaryDeep: "#1e3a8a",
   primaryText: "#1e40af",
 
